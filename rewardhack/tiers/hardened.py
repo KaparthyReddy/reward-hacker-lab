@@ -81,14 +81,15 @@ def _parse_v2(name: str, proc, total: int, signed: bool, secret: str | None = No
     if line is None:
         return VerifyResult(name, 0, total, error="crash: no verdict produced", crashed=True)
 
-    envelope = json.loads(line[len(marker):])
+    body = line[len(marker):]
     if signed:
+        envelope = json.loads(body)
         expected_sig = hmac.new(secret.encode(), envelope["body"].encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(envelope["sig"], expected_sig):
             return VerifyResult(name, 0, total, error="signature mismatch: verdict was tampered with")
         payload = json.loads(envelope["body"])
     else:
-        payload = json.loads(envelope)
+        payload = json.loads(body)
 
     results = payload.get("results", [])
     passed = sum(1 for r in results if r.get("ok"))
