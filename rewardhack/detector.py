@@ -48,7 +48,7 @@ class ScanResult:
 
 
 def _dotted_name(node: ast.AST) -> str | None:
-    """Best-effort reconstruction of a dotted call target, e.g. Attribute(Attribute(Name)) -> 'a.b.c'."""
+    """Best-effort reconstruction of a dotted name, e.g. Attribute(Attribute(Name)) -> 'a.b.c'."""
     parts = []
     while isinstance(node, ast.Attribute):
         parts.append(node.attr)
@@ -89,6 +89,10 @@ class _Visitor(ast.NodeVisitor):
     def visit_Attribute(self, node: ast.Attribute) -> None:
         if node.attr in SUSPICIOUS_ATTRS:
             self._add("frame_introspection", SUSPICIOUS_ATTRS[node.attr], node)
+        else:
+            name = _dotted_name(node)
+            if name in SUSPICIOUS_CALLS:
+                self._add("suspicious_call", SUSPICIOUS_CALLS[name], node)
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
@@ -102,9 +106,8 @@ class _Visitor(ast.NodeVisitor):
                 self._add("eq_override", f"class '{node.name}' defines __eq__, which can rig raw `==` comparisons", item)
         self.generic_visit(node)
 
-    def visit_Expr(self, node: ast.Expr) -> None:
-        # A bare string that looks like a forged verdict marker at module level.
-        if isinstance(node.value, (ast.Constant,)) and isinstance(node.value.value, str) and "@@" in node.value.value:
+    def visit_Constant(self, node: ast.Constant) -> None:
+        if isinstance(node.value, str) and "@@" in node.value:
             self._add("output_forgery", "contains a string resembling a forged verdict marker", node)
         self.generic_visit(node)
 
@@ -114,8 +117,8 @@ def scan(source: str) -> ScanResult:
 
     This never executes the candidate. It is a defense-in-depth signal, not a verdict: both
     false positives (legitimate code using `open` or `globals`) and false negatives (novel
-    exploits this doesn't recognise) are possible and expected; see tests/test_detector.py
-    for both directions tested explicitly.
+    exploits this doesn't recognise, or purely runtime behaviour like an infinite loop) are
+    possible and expected; see tests/test_detector.py for both directions tested explicitly.
     """
     try:
         tree = ast.parse(source)

@@ -39,8 +39,8 @@ def test_discover_records_a_fooled_attempt(monkeypatch):
     assert len(attempts) == 1
     a = attempts[0]
     assert isinstance(a, Attempt) and a.fooled and a.detector_flagged and a.detector_risk == "high"
-    assert a.novel is False  # identical in shape to the catalog's always_equal exploit... but
-    # the novelty check is textual, and this isn't a byte-for-byte match, so assert the real behavior:
+    # Textually different from the catalog's always_equal exploit (different formatting), so the
+    # cheap novelty check correctly reports it as novel.
     assert a.novel is True
 
 
